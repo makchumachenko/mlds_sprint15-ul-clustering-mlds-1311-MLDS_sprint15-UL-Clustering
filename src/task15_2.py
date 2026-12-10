@@ -7,24 +7,65 @@ class DBSCAN:
         self.min_samples = min_samples  # Minimum points to form a cluster
         self.labels = []  # Cluster labels for each point
         self.noise_label = -1  # Label for noise points
+        self.visited = set()
 
     def fit(self, data):
         """
         Perform DBSCAN clustering on the input data.
         """
+        matrix = np.array(data)
 
+        self.labels = [self.noise_label] * len(matrix)
+        self.visited.clear()
 
-    def expand_cluster(self, data, point_idx, neighbors, cluster_id):
+        cluster_id = 0
+
+        for point_idx in range(len(matrix)):
+            if point_idx in self.visited:
+                continue
+
+            self.visited.add(point_idx)
+            neighbors = self.region_query(matrix, point_idx)
+
+            if len(neighbors) < self.min_samples:
+                continue
+
+            cluster_id += 1
+            self.expand_cluster(matrix, neighbors, cluster_id)
+
+    def expand_cluster(self, data, neighbors, cluster_id):
         """
         Expand the cluster from the core point.
         """
+        queue = deque(neighbors)
+
+        while queue:
+            point_idx = queue.popleft()
+
+            if point_idx not in self.visited:
+                self.visited.add(point_idx)
+                point_neighbors = self.region_query(data, point_idx)
+
+                if len(point_neighbors) >= self.min_samples:
+                    queue.extend(
+                        neighbor for neighbor in point_neighbors
+                        if neighbor not in self.visited
+                    )
+
+            if self.labels[point_idx] == self.noise_label:
+                self.labels[point_idx] = cluster_id
 
 
     def region_query(self, data, point_idx):
         """
         Find all points within `eps` distance of the given point.
         """
-
+        neighbors = [
+            idx
+            for idx, point in enumerate(data)
+            if self.euclidean_distance(point, data[point_idx]) <= self.eps
+        ]
+            
         return neighbors
 
 
